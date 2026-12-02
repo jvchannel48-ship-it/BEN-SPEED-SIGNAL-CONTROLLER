@@ -84,7 +84,7 @@ class MainActivity : Activity() {
         text = value; textSize = 15f; setTextColor(0xFF26364D.toInt()); setPadding(0, 8, 0, 8)
     }
     private fun numberInput(hintText: String) = EditText(this).apply {
-        hint = hintText; inputType = 8194; singleLine = true
+        hint = hintText; inputType = 8194; setSingleLine(true)
     }
     private fun unitSpinner() = Spinner(this).apply {
         adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("KB/s", "MB/s"))
