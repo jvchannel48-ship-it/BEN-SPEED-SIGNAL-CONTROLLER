@@ -120,8 +120,8 @@ class YsFmPlaybackService : MediaSessionService() {
             else Notification.Builder(this)
         val notification = builder
             .setSmallIcon(android.R.drawable.ic_media_play)
-            .setContentTitle("YS FM 107.1 · LIVE")
-            .setContentText("Connecting to Your Home of Romantic Music…")
+            .setContentTitle("YS FM 107.1")
+            .setContentText("Live radio")
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .build()
@@ -202,15 +202,15 @@ class YsFmPlaybackService : MediaSessionService() {
         val track = active ?: return
         val source = track.optString("src", "")
         if (source.isBlank() || source == "null") return
-        val title = track.optString("title", "YS FM 107.1")
-        val artist = track.optString("artist", "YS FM 107.1")
-        prefs.edit().putString("title", "$title · $artist").apply()
+        val normalizedSource = source.lowercase()
+        if (normalizedSource.contains("dreamtrackai") && normalizedSource.contains("your%20home%20of%20romantic%20music")) return
+        prefs.edit().putString("title", "YS FM 107.1 · Live Radio").apply()
         if (source != currentSource || player.mediaItemCount == 0) {
             currentSource = source
             val metadata = MediaMetadata.Builder()
-                .setTitle(title)
-                .setArtist(artist)
-                .setAlbumTitle("YS FM 107.1 · Your Home of Romantic Music")
+                .setTitle("YS FM 107.1 · Live Radio")
+                .setArtist("Your Home of Romantic Music")
+                .setAlbumTitle("YS FM 107.1")
                 .build()
             val item = MediaItem.Builder().setUri(source).setMediaMetadata(metadata).build()
             val live = track.optBoolean("liveStream", false)
