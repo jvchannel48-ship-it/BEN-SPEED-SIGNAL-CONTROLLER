@@ -32,7 +32,6 @@ class MainActivity : Activity() {
         window.statusBarColor = Color.rgb(12, 14, 25)
         window.navigationBarColor = Color.rgb(12, 14, 25)
         CookieManager.getInstance().setAcceptCookie(true)
-        CookieManager.getInstance().setAcceptThirdPartyCookies(createWebViewForCookies(), true)
         buildScreen()
         if (savedInstanceState == null) {
             loadHome()
@@ -42,13 +41,10 @@ class MainActivity : Activity() {
         }
     }
 
-    // A short-lived WebView lets Android apply the third-party cookie policy before
-    // the main view is initialized. It is immediately destroyed.
-    private fun createWebViewForCookies(): WebView = WebView(this).also { it.destroy() }
-
     private fun buildScreen() {
         val root = FrameLayout(this).apply { setBackgroundColor(Color.rgb(12, 14, 25)) }
         webView = WebView(this).apply {
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
             setBackgroundColor(Color.WHITE)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
