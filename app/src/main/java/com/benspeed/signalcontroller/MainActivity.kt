@@ -14,6 +14,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -71,7 +72,7 @@ class MainActivity : Activity() {
         }
         homePage = buildHomePage()
         settingsPage = buildSettingsPage()
-        val pages = FrameLayoutCompat(this).apply {
+        val pages = FrameLayout(this).apply {
             addView(homePage, ViewGroup.LayoutParams(-1, -1))
             addView(settingsPage, ViewGroup.LayoutParams(-1, -1))
         }
