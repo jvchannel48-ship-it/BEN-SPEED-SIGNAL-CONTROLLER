@@ -83,7 +83,7 @@ class MainActivity : Activity() {
         root.addView(hero, lp(126, top = 18))
 
         root.addView(sectionTitle("DOWNLOAD LIMIT"))
-        val downCard = card()
+        val downCard = card().apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         downloadValue = numberField(prefs.getString("download_value", "256") ?: "256", "Enter download limit")
         downloadUnit = unitSpinner(prefs.getString("download_unit", "KB/s") ?: "KB/s")
         downCard.addView(downloadValue, LinearLayout.LayoutParams(0, dp(54), 1f))
@@ -91,7 +91,7 @@ class MainActivity : Activity() {
         root.addView(downCard, lp(78))
 
         root.addView(sectionTitle("UPLOAD LIMIT"))
-        val upCard = card()
+        val upCard = card().apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         uploadValue = numberField(prefs.getString("upload_value", "128") ?: "128", "Enter upload limit")
         uploadUnit = unitSpinner(prefs.getString("upload_unit", "KB/s") ?: "KB/s")
         upCard.addView(uploadValue, LinearLayout.LayoutParams(0, dp(54), 1f))
