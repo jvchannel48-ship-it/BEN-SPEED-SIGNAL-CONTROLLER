@@ -2,25 +2,30 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="BEN Speed Signal Controller" android:usesCleartextTraffic="false">
-        <activity android:name=".MainActivity" android:exported="true">
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <application
+        android:theme="@android:style/Theme.Material.NoActionBar"
+        android:label="YS FM 107.1 Radio"
+        android:usesCleartextTraffic="false"
+        android:allowBackup="false">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
         <service
-            android:name=".AdProtectionVpnService"
-            android:permission="android.permission.BIND_VPN_SERVICE"
+            android:name=".YsFmPlaybackService"
             android:exported="true"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Local VPN for DNS-based ad and tracker filtering" />
+            android:foregroundServiceType="mediaPlayback">
             <intent-filter>
-                <action android:name="android.net.VpnService" />
+                <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
     </application>
