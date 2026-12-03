@@ -128,7 +128,7 @@ class MainActivity : Activity() {
         }
         root.addView(status, lp(38, top = 12))
 
-        root.addView(raisedButton("SAVE LIMIT PROFILE", mint, Color.rgb(5, 39, 42)) {
+        root.addView(raisedButton("START LIMITER", mint, Color.rgb(5, 39, 42)) {
             saveProfile()
             status.text = "PROFILE SAVED · LIMITER ENGINE NOT ACTIVE"
             AlertDialog.Builder(this)
