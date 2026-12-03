@@ -202,8 +202,8 @@ class YsFmPlaybackService : MediaSessionService() {
         val track = active ?: return
         val source = track.optString("src", "")
         if (source.isBlank() || source == "null") return
-        val normalizedSource = source.lowercase()
-        if (normalizedSource.contains("dreamtrackai") && normalizedSource.contains("your%20home%20of%20romantic%20music")) return
+        val normalizedSource = android.net.Uri.decode(source).lowercase()
+        if (normalizedSource.contains("dreamtrackai") && normalizedSource.contains("your home of romantic music")) return
         prefs.edit().putString("title", "YS FM 107.1 · Live Radio").apply()
         if (source != currentSource || player.mediaItemCount == 0) {
             currentSource = source
