@@ -56,6 +56,11 @@ class AdProtectionVpnService : VpnService() {
                 .addAddress("10.111.0.1", 32)
                 .addDnsServer("10.111.0.2")
                 .addRoute("10.111.0.2", 32)
+            val selectedApps = getSharedPreferences("ben_settings", MODE_PRIVATE)
+                .getStringSet("protected_apps", emptySet()) ?: emptySet()
+            selectedApps.forEach { packageName ->
+                try { builder.addAllowedApplication(packageName) } catch (_: Exception) {}
+            }
             tunnel = builder.establish()
             val fd = tunnel ?: run { stopSelf(); return }
             running = true
