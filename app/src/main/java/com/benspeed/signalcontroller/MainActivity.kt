@@ -1,13 +1,7 @@
 package com.benspeed.signalcontroller
 
-import android.Manifest
 import android.app.Activity
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.graphics.Color
 import android.graphics.Typeface
 import android.view.Gravity
@@ -18,207 +12,181 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 
 class MainActivity : Activity() {
-    private val prefs by lazy { getSharedPreferences("ysfm_radio", MODE_PRIVATE) }
-    private lateinit var statusText: TextView
-    private lateinit var songText: TextView
-    private lateinit var playButton: Button
-    private lateinit var homePage: ScrollView
-    private lateinit var settingsPage: ScrollView
-    private lateinit var qualitySummary: TextView
-    private lateinit var autoQualityButton: Button
-    private lateinit var standardQualityButton: Button
-    private val handler = Handler(Looper.getMainLooper())
-    private val refresh = object : Runnable {
-        override fun run() {
-            if (::statusText.isInitialized) {
-                val playing = prefs.getBoolean("playing", false)
-                val buffering = prefs.getBoolean("buffering", false)
-                statusText.text = when {
-                    buffering -> "RECONNECTING · WAITING FOR NETWORK"
-                    playing -> "RADIO PLAYING · YS FM 107.1"
-                    else -> "READY TO PLAY"
-                }
-                statusText.setTextColor(if (playing && !buffering) Color.RED else Color.LTGRAY)
-                songText.text = prefs.getString("title", "Your Home of Romantic Music") ?: "Your Home of Romantic Music"
-                playButton.text = if (playing) "PAUSE RADIO" else "PLAY LIVE RADIO"
-            }
-            handler.postDelayed(this, 1000)
-        }
-    }
+    private val prefs by lazy { getSharedPreferences("ben_vpn", MODE_PRIVATE) }
+    private lateinit var pages: Array<ScrollView>
+    private lateinit var status: TextView
+    private lateinit var serverLabel: TextView
+    private lateinit var connect: Button
+    private val bg = Color.rgb(17, 18, 29)
+    private val panel = Color.rgb(34, 35, 49)
+    private val accent = Color.rgb(32, 190, 157)
+    private val countries = (1..10).map { "Singapore ${it.toString().padStart(2, '0')}" }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        buildScreen()
-        requestNotificationPermission()
+        buildUi()
     }
 
-    override fun onResume() {
-        super.onResume()
-        handler.removeCallbacks(refresh)
-        handler.post(refresh)
-    }
-
-    override fun onPause() {
-        handler.removeCallbacks(refresh)
-        super.onPause()
-    }
-
-    private fun buildScreen() {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(10, 17, 32))
-        }
-        homePage = buildHomePage()
-        settingsPage = buildSettingsPage()
-        val pages = FrameLayout(this).apply {
-            addView(homePage, ViewGroup.LayoutParams(-1, -1))
-            addView(settingsPage, ViewGroup.LayoutParams(-1, -1))
-        }
-        root.addView(pages, LinearLayout.LayoutParams(-1, 0, 1f))
+    private fun buildUi() {
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
+        val stack = FrameLayout(this)
+        pages = arrayOf(homePage(), countriesPage(), settingsPage())
+        pages.forEach { stack.addView(it, FrameLayout.LayoutParams(-1, -1)); it.visibility = View.GONE }
+        root.addView(stack, LinearLayout.LayoutParams(-1, 0, 1f))
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(8, 8, 8, 8)
-            setBackgroundColor(Color.rgb(17, 28, 48))
+            setBackgroundColor(Color.rgb(27, 28, 41))
+            setPadding(dp(5), dp(5), dp(5), dp(5))
         }
-        val home = navButton("HOME") { showTab(false) }
-        val settings = navButton("SETTINGS") { showTab(true) }
-        nav.addView(home, LinearLayout.LayoutParams(0, dp(52), 1f))
-        nav.addView(settings, LinearLayout.LayoutParams(0, dp(52), 1f))
-        root.addView(nav, LinearLayout.LayoutParams(-1, dp(68)))
+        listOf("⌂\nHOME", "◎\nCOUNTRIES", "⚙\nSETTINGS").forEachIndexed { i, title ->
+            nav.addView(Button(this).apply {
+                text = title
+                textSize = 11f
+                setTextColor(if (i == 0) accent else Color.LTGRAY)
+                setBackgroundColor(Color.TRANSPARENT)
+                setOnClickListener { showPage(i) }
+            }, LinearLayout.LayoutParams(0, dp(58), 1f))
+        }
+        root.addView(nav)
         setContentView(root)
-        showTab(false)
-        updateQualityButtons()
+        showPage(0)
+        refreshHome()
     }
 
-    private fun buildHomePage(): ScrollView {
-        val scroll = ScrollView(this)
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(24), dp(32), dp(24), dp(24))
-        }
-        content.addView(label("YS FM 107.1", 30f, Color.WHITE, true), params())
-        content.addView(label("YOUR HOME OF ROMANTIC MUSIC", 13f, Color.LTGRAY), params())
-        content.addView(label("● LIVE RADIO", 16f, Color.RED, true), params(30))
-        songText = label("Your Home of Romantic Music", 18f, Color.WHITE, true)
-        content.addView(songText, params(24))
-        statusText = label("READY TO PLAY", 12f, Color.LTGRAY)
-        content.addView(statusText, params(12))
-        playButton = Button(this).apply {
-            text = "PLAY LIVE RADIO"
-            textSize = 16f
+    private fun homePage(): ScrollView {
+        val c = column()
+        c.addView(label("BEN VPN", 28f, Color.WHITE, true), params(24))
+        c.addView(label("PRIVATE CONNECTION", 12f, Color.LTGRAY), params(2))
+        status = label("● NOT CONNECTED", 15f, accent, true)
+        c.addView(status, params(24))
+        c.addView(panelCard("NetShield", "DNS protection interface • optional feature"), params(18))
+        c.addView(label("Browsing safely from", 12f, Color.LTGRAY), params(25))
+        serverLabel = label(prefs.getString("server", "Fastest Server") ?: "Fastest Server", 17f, Color.WHITE, true)
+        c.addView(panelCardView(serverLabel), params(8))
+        connect = Button(this).apply {
+            text = "CONNECT"
             setOnClickListener {
-                if (prefs.getBoolean("playing", false)) {
-                    startService(Intent(this@MainActivity, YsFmPlaybackService::class.java).setAction(YsFmPlaybackService.ACTION_PAUSE))
-                } else {
-                    val intent = Intent(this@MainActivity, YsFmPlaybackService::class.java).setAction(YsFmPlaybackService.ACTION_PLAY)
-                    if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
+                Toast.makeText(this@MainActivity,
+                    "Walang naka-install na tunay na VPN server configuration. Pumili muna ng server na may valid endpoint at credentials.",
+                    Toast.LENGTH_LONG).show()
+            }
+        }
+        c.addView(connect, params(14))
+        c.addView(Button(this).apply { text = "CHANGE SERVER"; setOnClickListener { showPage(1) } }, params(8))
+        c.addView(label("Pumili ng server at protocol sa Settings. Ang server list ay mga pagpipilian lamang hanggang maidagdag ang tunay na VPN endpoints.", 12f, Color.LTGRAY), params(24))
+        return scroll(c)
+    }
+
+    private fun countriesPage(): ScrollView {
+        val c = column()
+        c.addView(label("Countries", 25f, Color.WHITE, true), params(22))
+        c.addView(label("Free locations • Singapore", 13f, Color.LTGRAY), params(6))
+        c.addView(Button(this).apply {
+            text = "⚡  Fastest Server"
+            setOnClickListener { selectServer("Fastest Server") }
+        }, params(16))
+        countries.forEach { name ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(14), dp(8), dp(8), dp(8))
+                setBackgroundColor(panel)
+            }
+            row.addView(label("🇸🇬  $name", 14f, Color.WHITE), LinearLayout.LayoutParams(0, dp(48), 1f))
+            row.addView(Button(this).apply {
+                text = if ((prefs.getString("server", "") ?: "") == name) "SELECTED" else "SELECT"
+                setOnClickListener { selectServer(name) }
+            })
+            c.addView(row, params(7))
+        }
+        c.addView(label("Server entries are placeholders; connection requires a real server address and authorized credentials.", 12f, Color.rgb(255, 190, 120)), params(18))
+        return scroll(c)
+    }
+
+    private fun settingsPage(): ScrollView {
+        val c = column()
+        c.addView(label("Settings", 25f, Color.WHITE, true), params(22))
+        c.addView(label("Tunnel Protocol", 17f, Color.WHITE, true), params(18))
+        listOf("Automatic", "WireGuard", "OpenVPN").forEach { option ->
+            c.addView(Button(this).apply {
+                text = (if ((prefs.getString("protocol", "Automatic") ?: "Automatic") == option) "✓  " else "") + option
+                setOnClickListener {
+                    prefs.edit().putString("protocol", option).apply()
+                    Toast.makeText(this@MainActivity, "$option selected. Kailangan pa rin ng compatible server configuration.", Toast.LENGTH_SHORT).show()
+                    showPage(2)
                 }
-            }
+            }, params(7))
         }
-        content.addView(playButton, params(26))
-        content.addView(Button(this).apply {
-            text = "STOP RADIO"
-            setOnClickListener {
-                startService(Intent(this@MainActivity, YsFmPlaybackService::class.java).setAction(YsFmPlaybackService.ACTION_STOP))
-            }
-        }, params(10))
-        content.addView(label(
-            "Background playback stays active while you use Facebook or lock your screen. Keep the YS FM notification enabled for quick play and pause controls.",
-            13f, Color.LTGRAY
-        ), params(30))
-        scroll.addView(content)
-        return scroll
+        c.addView(label("Carrier Profile", 17f, Color.WHITE, true), params(24))
+        listOf("Default Internet", "DITO", "Smart", "TNT").forEach { option ->
+            c.addView(Button(this).apply {
+                text = (if ((prefs.getString("carrier", "Default Internet") ?: "Default Internet") == option) "✓  " else "") + option
+                setOnClickListener {
+                    prefs.edit().putString("carrier", option).apply()
+                    Toast.makeText(this@MainActivity, "$option profile selected. Gagamitin pa rin ang regular at authorized internet access.", Toast.LENGTH_SHORT).show()
+                    showPage(2)
+                }
+            }, params(7))
+        }
+        c.addView(label("Ang carrier selector ay profile label lamang. Hindi ito nagbibigay ng libreng data o nag-aalis ng promo, load, o network restrictions.", 12f, Color.rgb(255, 190, 120)), params(18))
+        return scroll(c)
     }
 
-    private fun buildSettingsPage(): ScrollView {
-        val content = LinearLayout(this).apply {
+    private fun selectServer(name: String) {
+        prefs.edit().putString("server", name).apply()
+        if (::serverLabel.isInitialized) serverLabel.text = name
+        Toast.makeText(this, "$name selected", Toast.LENGTH_SHORT).show()
+        showPage(0)
+    }
+
+    private fun refreshHome() {
+        if (::serverLabel.isInitialized) serverLabel.text = prefs.getString("server", "Fastest Server")
+    }
+
+    private fun showPage(index: Int) {
+        pages.forEachIndexed { i, page -> page.visibility = if (i == index) View.VISIBLE else View.GONE }
+        refreshHome()
+    }
+
+    private fun column() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(20), dp(8), dp(20), dp(24))
+    }
+
+    private fun scroll(content: View): ScrollView = ScrollView(this).apply { addView(content) }
+
+    private fun panelCard(title: String, subtitle: String): View {
+        val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(28), dp(22), dp(24))
+            setPadding(dp(15), dp(13), dp(15), dp(13))
+            setBackgroundColor(panel)
+            addView(label(title, 15f, Color.WHITE, true))
+            addView(label(subtitle, 11f, Color.LTGRAY), params(4))
         }
-        content.addView(label("SETTINGS", 26f, Color.WHITE, true), params())
-        content.addView(label("Audio Quality / Bitrate", 19f, Color.WHITE, true), params(28))
-        content.addView(label(
-            "Piliin kung paano gagamitin ang audio quality. Ang aktuwal na bitrate ay nakadepende rin sa available na stream source.",
-            13f, Color.LTGRAY
-        ), params(8))
-        autoQualityButton = Button(this).apply {
-            text = "AUTO · 64–128 kbps"
-            setOnClickListener {
-                prefs.edit().putString("audio_quality", "auto").apply()
-                updateQualityButtons()
-            }
-        }
-        content.addView(autoQualityButton, params(18))
-        standardQualityButton = Button(this).apply {
-            text = "NORMAL / STANDARD · 64–96 kbps"
-            setOnClickListener {
-                prefs.edit().putString("audio_quality", "standard").apply()
-                updateQualityButtons()
-            }
-        }
-        content.addView(standardQualityButton, params(10))
-        qualitySummary = label("", 13f, Color.LTGRAY)
-        content.addView(qualitySummary, params(14))
-        content.addView(label(
-            "AUTO: target range 64–128 kbps, para sa pag-adjust batay sa network kapag may stream variants. NORMAL: target range 64–96 kbps para makatipid sa mobile data.",
-            13f, Color.LTGRAY
-        ), params(14))
-        content.addView(label(
-            "Note: Ang kasalukuyang YS FM playlist at DZMM source ay nagbibigay ng audio URL na may sariling bitrate. Hindi pa sila nagbibigay ng magkakahiwalay na 64/96/128 kbps stream variants, kaya ang pagpili rito ay sine-save bilang preference at hindi nito kino-convert ang source audio.",
-            12f, Color.rgb(255, 190, 120)
-        ), params(22))
-        val scroll = ScrollView(this)
-        scroll.addView(content)
-        return scroll
+        return box
     }
 
-    private fun updateQualityButtons() {
-        if (!::qualitySummary.isInitialized) return
-        val auto = prefs.getString("audio_quality", "auto") != "standard"
-        autoQualityButton.isEnabled = !auto
-        standardQualityButton.isEnabled = auto
-        qualitySummary.text = if (auto) "Selected: AUTO · 64–128 kbps" else "Selected: NORMAL / STANDARD · 64–96 kbps"
+    private fun panelCardView(view: View): View = LinearLayout(this).apply {
+        setPadding(dp(14), dp(10), dp(14), dp(10))
+        setBackgroundColor(panel)
+        addView(view, LinearLayout.LayoutParams(-1, dp(48)))
     }
 
-    private fun showTab(settings: Boolean) {
-        homePage.visibility = if (settings) View.GONE else View.VISIBLE
-        settingsPage.visibility = if (settings) View.VISIBLE else View.GONE
-    }
-
-    private fun navButton(title: String, action: () -> Unit) = Button(this).apply {
-        text = title
-        textSize = 12f
-        setOnClickListener { action() }
-    }
-
-    private fun label(textValue: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
-        text = textValue
+    private fun label(t: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
+        text = t
         textSize = size
         setTextColor(color)
         gravity = Gravity.CENTER
         if (bold) typeface = Typeface.DEFAULT_BOLD
     }
 
-    private fun requestNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2026)
-        }
-    }
-
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
-
     private fun params(top: Int = 8) = LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
+        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
     ).apply { topMargin = dp(top) }
 
-    override fun onDestroy() {
-        handler.removeCallbacks(refresh)
-        super.onDestroy()
-    }
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 }
