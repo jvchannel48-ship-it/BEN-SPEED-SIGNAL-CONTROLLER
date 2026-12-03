@@ -1,6 +1,11 @@
 package com.benspeed.signalcontroller
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -55,6 +60,14 @@ class YsFmPlaybackService : MediaSessionService() {
                 prefs.edit().putBoolean("playing", isPlaying || shouldPlay).apply()
                 prefs.edit().putBoolean("buffering", player.playbackState == Player.STATE_BUFFERING).apply()
             }
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) {
+                    shouldPlay = playWhenReady
+                    prefs.edit().putBoolean("autoplay", playWhenReady).putBoolean("playing", playWhenReady).apply()
+                    main.removeCallbacks(pollTask)
+                    if (playWhenReady) pollTask.run()
+                }
+            }
             override fun onPlaybackStateChanged(playbackState: Int) {
                 prefs.edit().putBoolean("buffering", playbackState == Player.STATE_BUFFERING).apply()
                 if (playbackState == Player.STATE_READY && player.playWhenReady) {
@@ -90,9 +103,33 @@ class YsFmPlaybackService : MediaSessionService() {
     private fun startPlayback() {
         shouldPlay = true
         prefs.edit().putBoolean("autoplay", true).putBoolean("playing", true).apply()
+        showConnectingNotification()
         player.playWhenReady = true
         main.removeCallbacks(pollTask)
         pollTask.run()
+    }
+
+    private fun showConnectingNotification() {
+        val manager = getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= 26) {
+            manager.createNotificationChannel(
+                NotificationChannel(NOTIFICATION_CHANNEL, "YS FM Radio", NotificationManager.IMPORTANCE_LOW)
+            )
+        }
+        val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, NOTIFICATION_CHANNEL)
+            else Notification.Builder(this)
+        val notification = builder
+            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setContentTitle("YS FM 107.1 · LIVE")
+            .setContentText("Connecting to Your Home of Romantic Music…")
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .build()
+        if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
     }
 
     private fun pausePlayback() {
@@ -208,5 +245,7 @@ class YsFmPlaybackService : MediaSessionService() {
         const val ACTION_PAUSE = "com.benspeed.signalcontroller.action.PAUSE"
         const val ACTION_STOP = "com.benspeed.signalcontroller.action.STOP"
         private const val NOW_PLAYING_URL = "https://more-fm-automation-system-rn2g-five.vercel.app/api/now"
+        private const val NOTIFICATION_CHANNEL = "ysfm_radio_playback"
+        private const val NOTIFICATION_ID = 1001
     }
 }
