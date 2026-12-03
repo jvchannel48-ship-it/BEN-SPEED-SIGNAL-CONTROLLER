@@ -7,7 +7,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <application
         android:theme="@android:style/Theme.Material.NoActionBar"
-        android:label="YS FM 107.1 Radio"
+        android:label="BEN VPN"
         android:usesCleartextTraffic="false"
         android:allowBackup="false">
         <activity
