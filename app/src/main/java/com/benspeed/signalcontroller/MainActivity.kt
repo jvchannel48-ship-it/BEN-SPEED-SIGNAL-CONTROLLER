@@ -2,6 +2,7 @@ package com.benspeed.signalcontroller
 
 import android.app.Activity
 import android.app.DownloadManager
+import android.app.ProgressDialog
 import android.content.*
 import android.graphics.Color
 import android.net.ConnectivityManager
