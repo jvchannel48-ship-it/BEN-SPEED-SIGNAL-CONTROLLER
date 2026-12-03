@@ -4,6 +4,8 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.VpnService
+import android.os.Build
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -130,13 +132,12 @@ class MainActivity : Activity() {
 
         root.addView(raisedButton("START LIMITER", mint, Color.rgb(5, 39, 42)) {
             saveProfile()
-            status.text = "PROFILE SAVED · LIMITER ENGINE NOT ACTIVE"
-            AlertDialog.Builder(this)
-                .setTitle("Profile saved")
-                .setMessage("Your limits and app selection are saved. Actual per-app speed limiting is not active yet: Android requires a VPN-based packet-shaping engine to enforce network speeds. This screen will not pretend that the selected limits are already applied.")
-                .setPositiveButton("OK", null)
-                .show()
+            requestVpnProtection()
         }, lp(58, top = 8))
+        root.addView(raisedButton("STOP VPN", Color.rgb(41, 62, 91), Color.WHITE) {
+            stopService(Intent(this, AdProtectionVpnService::class.java).setAction(AdProtectionVpnService.ACTION_STOP))
+            status.text = "VPN STOPPED · SPEED LIMITER NOT ACTIVE"
+        }, lp(50, top = 8))
 
         root.addView(raisedButton("RESET PROFILE", Color.rgb(41, 62, 91), Color.WHITE) {
             downloadValue.setText("256")
@@ -160,6 +161,35 @@ class MainActivity : Activity() {
 
         setContentView(scroll)
     }
+
+
+    private fun requestVpnProtection() {
+        val prepare = VpnService.prepare(this)
+        if (prepare != null) startActivityForResult(prepare, VPN_REQUEST)
+        else startProtectionService()
+    }
+
+    @Deprecated("Deprecated by Android but retained for compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == VPN_REQUEST) {
+            if (resultCode == RESULT_OK) startProtectionService()
+            else status.text = "VPN PERMISSION DENIED"
+        }
+    }
+
+    private fun startProtectionService() {
+        val intent = Intent(this, AdProtectionVpnService::class.java).setAction(AdProtectionVpnService.ACTION_START)
+        if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
+        status.text = "VPN PROTECTION ACTIVE · SPEED SHAPING NOT ACTIVE"
+        AlertDialog.Builder(this)
+            .setTitle("VPN protection active")
+            .setMessage("Android VPN protection is connected. The key icon should appear in the status bar. Speed limits are saved, but traffic shaping is not yet active.")
+            .setPositiveButton("OK", null)
+            .show()
+    }
+
+    companion object { private const val VPN_REQUEST = 1001 }
 
     private fun loadLaunchableApps() {
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
