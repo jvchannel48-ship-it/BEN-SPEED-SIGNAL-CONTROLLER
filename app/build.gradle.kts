@@ -11,9 +11,11 @@ android {
         applicationId = "com.benspeed.signalcontroller"
         minSdk = 23
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.0"
+        versionCode = (project.findProperty("versionCode") as String? ?: "3").toInt()
+        versionName = "1.0.$versionCode"
     }
+
+    buildFeatures { buildConfig = true }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
